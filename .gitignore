@@ -1,0 +1,9 @@
+data/
+results/
+analysis/
+logs/
+__pycache__/
+*.parquet
+*.zip
+*.csv
+.DS_Store
