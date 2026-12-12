@@ -1,6 +1,6 @@
 # Lightweight machine learning for IIoT intrusion detection
 
-Code for the paper *Lightweight Machine Learning for Intrusion and Anomaly Detection in Cyber–Physical Manufacturing Systems: An Accuracy–Efficiency Trade-Off Analysis* (N. Soiza, D. García-Santos, D. Vasilev-Vasilev, F. Hernando-Gallego and D. Martín; submitted to *Electronics*).
+Code for the paper *Lightweight Intrusion Detection for the Industrial Internet of Things: A Leakage-Free Audit of Edge-IIoTset and an Accuracy–Efficiency Trade-Off Analysis* (N. Soiza, D. García-Santos, D. Vasilev-Vasilev and F. Hernando-Gallego).
 
 The code compares 20 configurations from five model families (logistic regression, decision trees, forests, gradient boosting and small neural networks) on Edge-IIoTset and WUSTL-IIoT-2021, under a leakage-free protocol:
 
