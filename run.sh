@@ -4,11 +4,14 @@
 #   bash run.sh bench      -> full benchmark (2 datasets x 5 families x 5 seeds)
 #   bash run.sh nodedup    -> forests and boosting on the splits that keep the duplicates
 #   bash run.sh audit      -> environment, duplicates, ambiguous rows, oracle bound, confusion matrices
+#   bash run.sh robust     -> four more random splits and a temporal split
+#   bash run.sh idletime   -> WUSTL-IIoT-2021 with the timestamp IdleTime, random and temporal split
+#   bash run.sh checks     -> shifted columns, features that drift over time and failing default settings
 #   bash run.sh figures    -> tables and figures of the paper
 # Interrupted runs can be restarted: finished configurations are skipped.
 set -euo pipefail
 
-MODE="${1:?Usage: bash run.sh prepare|bench|nodedup|audit|figures}"
+MODE="${1:?Usage: bash run.sh prepare|bench|nodedup|audit|robust|idletime|checks|figures}"
 cd "$(dirname "$0")"
 
 export DATA_DIR="${DATA_DIR:-$PWD/data}"
@@ -21,6 +24,13 @@ if [ "$MODE" != "prepare" ]; then
   # shellcheck disable=SC1091
   source "$DATA_DIR/paths.env"
 fi
+
+bench_small() {   # $1 = prepared folder, $2 = numbers of features (0 = all), $3 = model seeds; no CNN
+  for FAM in linear tree forest boosting; do
+    python 04_benchmark.py --data "$PROC/$1" --family "$FAM" --k $2 --seeds $3 --out "$OUT/bench" --n-jobs "$NJOBS"
+  done
+  python 04_benchmark.py --data "$PROC/$1" --family nn --models mlp --k $2 --seeds $3 --out "$OUT/bench" --n-jobs "$NJOBS"
+}
 
 case "$MODE" in
   prepare)
@@ -52,14 +62,42 @@ case "$MODE" in
     python 08_confusion.py --data "$PROC/edgeiiot" --out "$OUT/confusion_edgeiiot.json" --n-jobs "$NJOBS"
     python 08_confusion.py --data "$PROC/wustl"    --out "$OUT/confusion_wustl.json"    --n-jobs "$NJOBS"
     ;;
+  robust)
+    for DS in edgeiiot wustl; do
+      CSV="$EDGE_CSV"
+      if [ "$DS" = wustl ]; then CSV="$WUSTL_CSV"; fi
+      python 02_prepare.py --dataset "$DS" --csv "$CSV" --out "$PROC" --split temporal
+      bench_small "${DS}_temporal" "0 10" "0 1 2 3 4"
+      for SEED in 1 2 3 4; do
+        python 02_prepare.py --dataset "$DS" --csv "$CSV" --out "$PROC" --seed "$SEED"
+        bench_small "${DS}_seed$SEED" "0 10" "0"
+      done
+    done
+    ;;
+  idletime)
+    python 02_prepare.py --dataset wustl --csv "$WUSTL_CSV" --out "$PROC" --keep-columns IdleTime
+    python 02_prepare.py --dataset wustl --csv "$WUSTL_CSV" --out "$PROC" --keep-columns IdleTime --split temporal
+    bench_small wustl_keepIdleTime "0" "0 1 2 3 4"
+    bench_small wustl_keepIdleTime_temporal "0" "0 1 2 3 4"
+    ;;
+  checks)
+    python 11_check_alignment.py --csv "$EDGE_CSV" --out "$OUT/alignment_edgeiiot.json"
+    for DS in edgeiiot wustl; do
+      python 12_check_drift.py --data "$PROC/${DS}_temporal" --out "$OUT/drift_$DS.json"   # needs "robust"
+      for M in lgbm xgb mlp; do
+        python 13_default_settings.py --model "$M" --data "$PROC/$DS" --out "$OUT/defaults_${DS}_$M.json" --n-jobs "$NJOBS"
+      done
+    done
+    ;;
   figures)
     for DS in edgeiiot edgeiiot_nodedup wustl wustl_nodedup; do
-      [ -f "$PROC/$DS/meta.json" ] && cp "$PROC/$DS/meta.json" "$OUT/meta_$DS.json"
+      if [ -f "$PROC/$DS/meta.json" ]; then cp "$PROC/$DS/meta.json" "$OUT/meta_$DS.json"; fi
     done
     python 05_analyze.py --results "$OUT/bench" --out analysis
+    python 09_robustness.py --results "$OUT/bench" --out analysis
     python 07_figures.py --results "$OUT/bench" --meta "$OUT" --out analysis/figures \
       --confusion "$OUT/confusion_edgeiiot.json"
     ;;
   *)
-    echo "Unknown mode: $MODE (use prepare, bench, nodedup, audit or figures)"; exit 1 ;;
+    echo "Unknown mode: $MODE (use prepare, bench, nodedup, audit, robust, idletime, checks or figures)"; exit 1 ;;
 esac

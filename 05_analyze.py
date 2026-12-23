@@ -19,6 +19,8 @@ def load(results):
         with open(f) as fh:
             rows += [json.loads(line) for line in fh if line.strip()]
     df = pd.DataFrame(rows)
+    # Las particiones de robustez (_seedN, _temporal) van en 09_robustness.py
+    df = df[~df["dataset"].str.contains(r"_(?:seed\d+|temporal)$")]
     df["base"] = df["dataset"].str.replace("_nodedup", "", regex=False)
     df["dedup"] = ~df["dataset"].str.endswith("_nodedup")
     df["config"] = df["model"] + " " + df["variant"].str.replace('"', "")

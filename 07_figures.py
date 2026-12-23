@@ -47,7 +47,7 @@ plt.rcParams.update({
     "axes.linewidth": 0.6, "xtick.major.width": 0.6, "ytick.major.width": 0.6,
     "savefig.dpi": 300, "savefig.bbox": "tight", "pdf.fonttype": 42,
 })
-FULL_W = 6.9   # ancho de texto de la plantilla MDPI, en pulgadas
+FULL_W = 6.9   # ancho de texto, en pulgadas
 
 
 def short(config):
@@ -85,9 +85,9 @@ def fig_dedup(meta_dir, out):
     y = np.arange(len(classes))
     fig, ax = plt.subplots(figsize=(FULL_W * 0.62, 3.4))
     h = 0.38
-    ax.barh(y + h / 2, [raw[c] for c in classes], height=h - 0.04, color=MUTED, label="Original")
+    ax.barh(y + h / 2, [raw[c] for c in classes], height=h - 0.04, color=MUTED, label="Before removing duplicates")
     ax.barh(y - h / 2, [ded.get(c, 0) for c in classes], height=h - 0.04, color=BLUE,
-            label="After removing exact duplicates")
+            label="After removing duplicates")
     x0 = 30
     for yi, c in zip(y, classes):
         r, d = raw[c], ded.get(c, 0)
@@ -100,7 +100,7 @@ def fig_dedup(meta_dir, out):
     ax.grid(axis="y", visible=False)
     ax.legend(loc="lower center", bbox_to_anchor=(0.45, 1.0), ncol=2, frameon=False)
     tot_r, tot_d = sum(raw.values()), sum(ded.values())
-    ax.set_title(f"Edge-IIoTset rows per class: {tot_r:,} original, {tot_d:,} unique "
+    ax.set_title(f"Edge-IIoTset rows per class: {tot_r:,} aligned, {tot_d:,} unique "
                  f"({1 - tot_d / tot_r:.0%} duplicates)", loc="left", pad=18)
     save(fig, out, "fig_dedup")
 

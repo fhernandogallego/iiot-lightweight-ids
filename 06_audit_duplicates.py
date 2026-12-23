@@ -9,12 +9,13 @@ Para cada versión de la limpieza mide, sobre el CSV original SIN deduplicar:
     máximo de accuracy y F1 alcanzable con esas variables, sea cual sea el modelo.
 
 Versiones de la limpieza:
-  v2           la del artículo (02_prepare.py)
-  v1           la anterior: conserva http.request.version, udp.stream, tcp.ack_raw y checksums
-  v2_puertos   v2 conservando los puertos
+  v3           la del artículo (02_prepare.py)
+  v2           la anterior: conserva IdleTime (WUSTL) y las filas desplazadas (Edge-IIoTset)
+  v1           la primera: además conserva http.request.version, udp.stream, tcp.ack_raw y checksums
+  v3_puertos   v3 conservando los puertos
   con_ids      sin quitar ninguna columna (identificadores incluidos, en crudo): es lo que
                «ve» un trabajo que no elimina identificadores; su cota del oráculo se
-               compara con la de v2 en la discusión del artículo
+               compara con la de v3 en la discusión del artículo
 
     python 06_audit_duplicates.py --dataset edgeiiot --csv "$EDGE_CSV" --out results/audit_edgeiiot.json
 """
@@ -79,14 +80,15 @@ def main():
     args = ap.parse_args()
 
     base = prep.DATASETS[args.dataset]
-    versions = {"v2": (base, False), "v2_puertos": (base, True)}
+    v2 = dict(base, drop=[c for c in base["drop"] if c != "IdleTime"], require_time=False)
+    versions = {"v3": (base, False), "v3_puertos": (base, True), "v2": (v2, False)}
     if args.dataset == "edgeiiot":
-        versions["v1"] = (dict(base, drop=[c for c in base["drop"] if c not in V2_ONLY]), False)
+        versions["v1"] = (dict(v2, drop=[c for c in v2["drop"] if c not in V2_ONLY]), False)
     versions["con_ids"] = (dict(base, drop=[]), True)
 
     report = {"dataset": args.dataset, "versions": {}}
     for name, (cfg, keep_ports) in versions.items():
-        X, y, _, _, _ = prep.load(args.csv, cfg, keep_ports)
+        X, y, *_ = prep.load(args.csv, cfg, keep_ports)
         if name == "con_ids":
             # Sin codificar: encode() quitaría las columnas de texto con muchos valores
             # (direcciones, marcas de tiempo), que son justo los identificadores

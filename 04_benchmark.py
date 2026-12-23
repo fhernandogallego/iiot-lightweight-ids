@@ -100,12 +100,12 @@ def build_sklearn(model, params, seed, n_jobs):
         from lightgbm import LGBMClassifier
         # Con los valores por defecto (lr=0.1, min_child_weight=1e-3) el softmax multiclase
         # diverge en estos datos: el hessiano se anula en clases separables y las hojas explotan
-        # (F1 macro 0,41 en WUSTL; 0,994 con estos dos ajustes)
+        # (F1 macro < 0,5 en WUSTL; 0,97 con estos dos ajustes)
         return LGBMClassifier(random_state=seed, n_jobs=n_jobs, verbose=-1,
                               learning_rate=0.05, min_child_weight=1.0, **params)
     if model == "xgb":
         from xgboost import XGBClassifier
-        # Mismo problema que LightGBM con lr=0.3 por defecto (F1 macro 0,36 en WUSTL; 0,99 con lr=0.1)
+        # Mismo problema que LightGBM con lr=0.3 por defecto (F1 macro 0,70 en WUSTL; 0,97 con lr=0.1)
         return XGBClassifier(random_state=seed, n_jobs=n_jobs, tree_method="hist",
                              learning_rate=0.1, **params)
     raise ValueError(model)
@@ -120,7 +120,7 @@ def sklearn_size_bytes(model):
 def signed_log1p(X):
     """sign(x)·log(1+|x|). Los datos tienen variables de hasta ~4·10⁹ (bytes, tasas,
     números de secuencia); sin esto, la estandarización deja atípicos enormes que
-    desestabilizan las redes y arruinan la cuantización int8 (F1 macro 0,0001 en WUSTL)."""
+    desestabilizan las redes y arruinan la cuantización int8 (F1 macro 0,02 en Edge-IIoTset)."""
     return np.sign(X) * np.log1p(np.abs(X))
 
 
