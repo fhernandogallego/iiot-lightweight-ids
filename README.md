@@ -31,6 +31,7 @@ bash run.sh audit      # environment, duplicates, ambiguous rows and confusion m
 bash run.sh robust     # four more random splits and a temporal split
 bash run.sh idletime   # WUSTL-IIoT-2021 with IdleTime kept, same rows, random and temporal split
 bash run.sh checks     # shifted columns, drifting features and feature ablation (after robust), failing default settings
+bash run.sh connections  # cross-validation with unseen connections, on both datasets
 bash run.sh recommended  # recommended small models on every split, without suspicious fields, and bootstrap intervals (after robust)
 bash run.sh figures    # tables in analysis/ and figures in analysis/figures/
 ```
@@ -56,6 +57,7 @@ Set `DATA_DIR` to store the data elsewhere and `NJOBS` to limit the number of th
 | `13_default_settings.py` | Default settings of LightGBM, XGBoost and int8 quantization that fail silently |
 | `14_feature_ablation.py` | Macro-F1 without the TCP, ICMP, DNS and UDP fields (Edge-IIoTset) or the TTL (WUSTL-IIoT-2021) that may describe the session |
 | `15_recommended_models.py` | The recommended models (depth-16 tree with five features, LightGBM with ten) on every split, without the TCP numbers or the TTL, and stratified bootstrap intervals of their differences |
+| `16_connection_split.py` | Five-fold cross-validation in which no connection is shared between training and test, against the same cross-validation by row, on both datasets (reads the original CSV files) |
 
 Code comments are in Spanish.
 

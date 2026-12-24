@@ -8,11 +8,12 @@
 #   bash run.sh idletime   -> WUSTL-IIoT-2021 with IdleTime kept, same rows, random and temporal split
 #   bash run.sh checks     -> shifted columns, features that drift over time, feature ablation and failing default settings
 #   bash run.sh recommended -> the small models recommended in the paper on every split, bootstrap intervals (after robust)
+#   bash run.sh connections -> cross-validation in which no connection is shared between training and test
 #   bash run.sh figures    -> tables and figures of the paper
 # Interrupted runs can be restarted: finished configurations are skipped.
 set -euo pipefail
 
-MODE="${1:?Usage: bash run.sh prepare|bench|nodedup|audit|robust|idletime|checks|recommended|figures}"
+MODE="${1:?Usage: bash run.sh prepare|bench|nodedup|audit|robust|idletime|checks|recommended|connections|figures}"
 cd "$(dirname "$0")"
 
 export DATA_DIR="${DATA_DIR:-$PWD/data}"
@@ -98,6 +99,11 @@ case "$MODE" in
         --seeds 0 --rankings "$OUT/bench" --out "$OUT/recommended" --n-jobs "$NJOBS"
     done
     ;;
+  connections)
+    python 16_connection_split.py --dataset edgeiiot --csv "$EDGE_CSV"  --out "$OUT/connections" --n-jobs "$NJOBS"
+    python 16_connection_split.py --dataset wustl    --csv "$WUSTL_CSV" --out "$OUT/connections" --n-jobs "$NJOBS"
+    python 16_connection_split.py --out "$OUT/connections" --latex analysis
+    ;;
   figures)
     for DS in edgeiiot edgeiiot_nodedup wustl wustl_nodedup; do
       if [ -f "$PROC/$DS/meta.json" ]; then cp "$PROC/$DS/meta.json" "$OUT/meta_$DS.json"; fi
@@ -110,5 +116,5 @@ case "$MODE" in
       --confusion "$OUT/confusion_edgeiiot.json"
     ;;
   *)
-    echo "Unknown mode: $MODE (use prepare, bench, nodedup, audit, robust, idletime, checks, recommended or figures)"; exit 1 ;;
+    echo "Unknown mode: $MODE (use prepare, bench, nodedup, audit, robust, idletime, checks, recommended, connections or figures)"; exit 1 ;;
 esac
