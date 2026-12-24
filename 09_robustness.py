@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Robustez del artículo 1 frente a la partición: 5 particiones aleatorias y partición temporal.
 
-    python 09_robustness.py --results results/bench --out analisis
+    python 09_robustness.py --results results/bench --recommended results/recommended --out analisis
 
 Lee los .jsonl de 04_benchmark.py de la partición del artículo (<dataset>), de las cuatro
 particiones aleatorias adicionales (<dataset>_seed1..4) y de la temporal (<dataset>_temporal).
@@ -10,6 +10,7 @@ Para cada configuración da el F1 macro:
   * 5 particiones: semilla de modelo 0 sobre la partición del artículo y sobre las cuatro nuevas;
     media ± desviación de esas 5 particiones (mide cuánto depende el resultado de la partición).
   * Temporal: media ± desviación de las 5 semillas de modelo sobre la partición temporal.
+--recommended añade el árbol de 5 variables en las particiones que 04_benchmark.py no cubre (15_recommended_models.py).
 Escribe <out>/robustness.csv (todas las configuraciones) y <out>/t_robustness.tex (las del artículo).
 Si están los resultados de wustl_keepIdleTime y wustl_keepIdleTime_temporal, escribe también
 <out>/t_idletime.tex: F1 macro con y sin IdleTime en las mismas filas (02_prepare.py --keep-columns).
@@ -31,6 +32,7 @@ PAPER_CONFIGS = {
         ("Forest", "Extra trees, 100 trees", "extratrees", {"n_estimators": 100}, None),
         ("Tree", "Decision tree, unlimited depth", "dtree", {"max_depth": None}, None),
         ("Tree", "Decision tree, depth 16", "dtree", {"max_depth": 16}, None),
+        ("Tree", "Decision tree, depth 16, $k=5$", "dtree", {"max_depth": 16}, 5),
         ("Neural", "MLP (256, 128)", "mlp", {"hidden": [256, 128]}, None),
         ("Linear", "Logistic regression", "logreg", {}, None),
     ],
@@ -40,6 +42,7 @@ PAPER_CONFIGS = {
         ("Forest", "Random forest, 50 trees", "rf", {"n_estimators": 50, "max_depth": None}, None),
         ("Tree", "Decision tree, unlimited depth", "dtree", {"max_depth": None}, None),
         ("Tree", "Decision tree, depth 16", "dtree", {"max_depth": 16}, None),
+        ("Tree", "Decision tree, depth 16, $k=5$", "dtree", {"max_depth": 16}, 5),
         ("Neural", "MLP (256, 128)", "mlp", {"hidden": [256, 128]}, None),
         ("Linear", "Logistic regression", "logreg", {}, None),
     ],
@@ -57,12 +60,19 @@ IDLE_CONFIGS = [
 NAMES = {"edgeiiot": "Edge-IIoTset", "wustl": "WUSTL-IIoT-2021"}
 
 
-def load(dirs):
+def load(dirs, recommended=None):
     rows = []
     for d in dirs:
         for f in sorted(Path(d).glob("*.jsonl")):
             with open(f) as fh:
                 rows += [json.loads(line) for line in fh if line.strip()]
+    done = {(r["dataset"], r["model"], r["variant"], r["k"]) for r in rows}
+    tree = json.dumps({"max_depth": 16}, sort_keys=True)
+    for f in sorted(Path(recommended).glob("*.json")) if recommended else []:
+        r = json.loads(f.read_text())
+        if (r["dataset"], "dtree", tree, 5) not in done:
+            rows += [{"dataset": r["dataset"], "model": "dtree", "variant": tree, "k": 5, "seed": s, "f1_macro": v}
+                     for s, v in zip(r["seeds"], r["f1_macro"]["tree16_k5"])]
     df = pd.DataFrame(rows)
     df = df[~df["dataset"].str.contains("_nodedup")]
     df["base"] = df["dataset"].str.replace(r"_(seed\d+|temporal)$", "", regex=True)
@@ -98,7 +108,7 @@ def latex_idletime(df):
     d = df[df["dataset"].isin(cols)]
     if set(d["dataset"]) != set(cols):
         return None
-    n = d.groupby("dataset")["n_test"].unique()
+    n = d.dropna(subset=["n_test"]).groupby("dataset")["n_test"].unique()   # sin las filas de --recommended
     for a, b in (cols[:2], cols[2:]):
         if list(n[a]) != list(n[b]):
             raise SystemExit(f"{a} y {b} tienen distinto test ({n[a]} y {n[b]}): repite 02_prepare.py --keep-columns")
@@ -146,9 +156,10 @@ def latex(t, n_features):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--results", nargs="+", required=True, help="carpetas con los .jsonl")
+    ap.add_argument("--recommended", help="carpeta con los .json de 15_recommended_models.py")
     ap.add_argument("--out", default="analisis")
     args = ap.parse_args()
-    df = load(args.results)
+    df = load(args.results, args.recommended)
     idle = latex_idletime(df)
     df = df[~df["dataset"].str.contains("_keep")]   # solo para la tabla de IdleTime
     n_features = df[df["partition"] == "paper"].groupby("base")["k"].max().to_dict()

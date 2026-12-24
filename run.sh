@@ -7,11 +7,12 @@
 #   bash run.sh robust     -> four more random splits and a temporal split
 #   bash run.sh idletime   -> WUSTL-IIoT-2021 with IdleTime kept, same rows, random and temporal split
 #   bash run.sh checks     -> shifted columns, features that drift over time, feature ablation and failing default settings
+#   bash run.sh recommended -> the small models recommended in the paper on every split, bootstrap intervals (after robust)
 #   bash run.sh figures    -> tables and figures of the paper
 # Interrupted runs can be restarted: finished configurations are skipped.
 set -euo pipefail
 
-MODE="${1:?Usage: bash run.sh prepare|bench|nodedup|audit|robust|idletime|checks|figures}"
+MODE="${1:?Usage: bash run.sh prepare|bench|nodedup|audit|robust|idletime|checks|recommended|figures}"
 cd "$(dirname "$0")"
 
 export DATA_DIR="${DATA_DIR:-$PWD/data}"
@@ -90,15 +91,24 @@ case "$MODE" in
       done
     done
     ;;
+  recommended)
+    for DS in edgeiiot wustl; do
+      python 15_recommended_models.py --data "$PROC/$DS" "$PROC/${DS}_temporal" --rankings "$OUT/bench" --out "$OUT/recommended" --n-jobs "$NJOBS"
+      python 15_recommended_models.py --data "$PROC/${DS}_seed1" "$PROC/${DS}_seed2" "$PROC/${DS}_seed3" "$PROC/${DS}_seed4" \
+        --seeds 0 --rankings "$OUT/bench" --out "$OUT/recommended" --n-jobs "$NJOBS"
+    done
+    ;;
   figures)
     for DS in edgeiiot edgeiiot_nodedup wustl wustl_nodedup; do
       if [ -f "$PROC/$DS/meta.json" ]; then cp "$PROC/$DS/meta.json" "$OUT/meta_$DS.json"; fi
     done
     python 05_analyze.py --results "$OUT/bench" --out analysis
-    python 09_robustness.py --results "$OUT/bench" --out analysis
+    REC=()
+    if [ -d "$OUT/recommended" ]; then REC=(--recommended "$OUT/recommended"); fi
+    python 09_robustness.py --results "$OUT/bench" ${REC[@]+"${REC[@]}"} --out analysis
     python 07_figures.py --results "$OUT/bench" --meta "$OUT" --out analysis/figures \
       --confusion "$OUT/confusion_edgeiiot.json"
     ;;
   *)
-    echo "Unknown mode: $MODE (use prepare, bench, nodedup, audit, robust, idletime, checks or figures)"; exit 1 ;;
+    echo "Unknown mode: $MODE (use prepare, bench, nodedup, audit, robust, idletime, checks, recommended or figures)"; exit 1 ;;
 esac
