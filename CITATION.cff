@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use this code, please cite the paper."
-title: "Lightweight Intrusion Detection for the Industrial Internet of Things: Data Quality and Accuracy–Efficiency Trade-Offs on Edge-IIoTset and WUSTL-IIoT-2021"
+title: "What Do Edge-IIoTset and WUSTL-IIoT-2021 Measure? Timing Artifacts, Duplicates and Unseen Connections in Lightweight Intrusion Detection"
 type: software
 license: MIT
 repository-code: "https://github.com/fhernandogallego/iiot-lightweight-ids"
@@ -8,12 +8,12 @@ authors:
   - family-names: Soiza
     given-names: Néstor
     affiliation: Universidad de Valladolid
+  - family-names: Hernando-Gallego
+    given-names: Francisco
+    affiliation: Universidad de Valladolid
   - family-names: García-Santos
     given-names: Diego
     affiliation: Universidad de Valladolid
   - family-names: Vasilev-Vasilev
     given-names: Dimitar
-    affiliation: Universidad de Valladolid
-  - family-names: Hernando-Gallego
-    given-names: Francisco
     affiliation: Universidad de Valladolid

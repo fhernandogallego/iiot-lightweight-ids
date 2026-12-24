@@ -1,6 +1,6 @@
 # Lightweight machine learning for IIoT intrusion detection
 
-Code for the paper *Lightweight Intrusion Detection for the Industrial Internet of Things: Data Quality and Accuracy–Efficiency Trade-Offs on Edge-IIoTset and WUSTL-IIoT-2021* (N. Soiza, D. García-Santos, D. Vasilev-Vasilev and F. Hernando-Gallego).
+Code for the paper *What Do Edge-IIoTset and WUSTL-IIoT-2021 Measure? Timing Artifacts, Duplicates and Unseen Connections in Lightweight Intrusion Detection* (N. Soiza, F. Hernando-Gallego, D. García-Santos and D. Vasilev-Vasilev).
 
 The code compares 20 configurations from five model families (logistic regression, decision trees, forests, gradient boosting and small neural networks) on Edge-IIoTset and WUSTL-IIoT-2021, with the following protocol:
 
