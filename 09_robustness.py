@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Robustez del artículo 1 frente a la partición: 5 particiones aleatorias y partición temporal.
 
-    python 09_robustness.py --results ../entrega_fran/articulo1_v5/bench --out analisis
+    python 09_robustness.py --results results/bench --out analisis
 
 Lee los .jsonl de 04_benchmark.py de la partición del artículo (<dataset>), de las cuatro
 particiones aleatorias adicionales (<dataset>_seed1..4) y de la temporal (<dataset>_temporal).
@@ -11,6 +11,8 @@ Para cada configuración da el F1 macro:
     media ± desviación de esas 5 particiones (mide cuánto depende el resultado de la partición).
   * Temporal: media ± desviación de las 5 semillas de modelo sobre la partición temporal.
 Escribe <out>/robustness.csv (todas las configuraciones) y <out>/t_robustness.tex (las del artículo).
+Si están los resultados de wustl_keepIdleTime y wustl_keepIdleTime_temporal, escribe también
+<out>/t_idletime.tex: F1 macro con y sin IdleTime en las mismas filas (02_prepare.py --keep-columns).
 """
 import argparse
 import json
@@ -19,13 +21,14 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-# Configuraciones que aparecen en el artículo (Tabla de familias y frente de Pareto). k=None: todas.
+# Configuraciones que aparecen en el artículo: la elegida en validación para cada familia, el LightGBM pequeño
+# (la mejor de todas en validación en Edge-IIoTset) y dos de referencia. k=None: todas las variables.
 PAPER_CONFIGS = {
     "edgeiiot": [
+        ("Boosting", "LightGBM 500$\\times$63", "lgbm", {"n_estimators": 500, "num_leaves": 63}, None),
         ("Boosting", "XGBoost, 200 trees, depth 6", "xgb", {"n_estimators": 200, "max_depth": 6}, None),
-        ("Boosting", "LightGBM 500$\\times$63, $k=10$", "lgbm", {"n_estimators": 500, "num_leaves": 63}, 10),
         ("Boosting", "LightGBM 50$\\times$15, $k=10$", "lgbm", {"n_estimators": 50, "num_leaves": 15}, 10),
-        ("Forest", "Random forest, 50 trees", "rf", {"n_estimators": 50, "max_depth": None}, None),
+        ("Forest", "Extra trees, 100 trees", "extratrees", {"n_estimators": 100}, None),
         ("Tree", "Decision tree, unlimited depth", "dtree", {"max_depth": None}, None),
         ("Tree", "Decision tree, depth 16", "dtree", {"max_depth": 16}, None),
         ("Neural", "MLP (256, 128)", "mlp", {"hidden": [256, 128]}, None),
@@ -34,13 +37,23 @@ PAPER_CONFIGS = {
     "wustl": [
         ("Boosting", "LightGBM 200$\\times$31", "lgbm", {"n_estimators": 200, "num_leaves": 31}, None),
         ("Boosting", "LightGBM 50$\\times$15, $k=10$", "lgbm", {"n_estimators": 50, "num_leaves": 15}, 10),
-        ("Forest", "Random forest, 100 trees", "rf", {"n_estimators": 100, "max_depth": None}, None),
+        ("Forest", "Random forest, 50 trees", "rf", {"n_estimators": 50, "max_depth": None}, None),
         ("Tree", "Decision tree, unlimited depth", "dtree", {"max_depth": None}, None),
         ("Tree", "Decision tree, depth 16", "dtree", {"max_depth": 16}, None),
-        ("Neural", "MLP (256, 128), int8", "mlp_int8", {"hidden": [256, 128]}, None),
+        ("Neural", "MLP (256, 128)", "mlp", {"hidden": [256, 128]}, None),
         ("Linear", "Logistic regression", "logreg", {}, None),
     ],
 }
+IDLE_CONFIGS = [
+    ("LightGBM (200 trees, 31 leaves)", "lgbm", {"n_estimators": 200, "num_leaves": 31}),
+    ("LightGBM (50 trees, 15 leaves)", "lgbm", {"n_estimators": 50, "num_leaves": 15}),
+    ("XGBoost (200 trees, depth 6)", "xgb", {"n_estimators": 200, "max_depth": 6}),
+    ("Decision tree (depth 16)", "dtree", {"max_depth": 16}),
+    ("Random forest (100 trees)", "rf", {"n_estimators": 100, "max_depth": None}),
+    ("Extra trees (100 trees)", "extratrees", {"n_estimators": 100}),
+    ("MLP (256, 128)", "mlp", {"hidden": [256, 128]}),
+    ("Logistic regression", "logreg", {}),
+]
 NAMES = {"edgeiiot": "Edge-IIoTset", "wustl": "WUSTL-IIoT-2021"}
 
 
@@ -79,6 +92,28 @@ def summarize(df):
     return t
 
 
+def latex_idletime(df):
+    """F1 macro (media de semillas) con IdleTime y sin él, en las particiones aleatoria y temporal."""
+    cols = ["wustl_keepIdleTime", "wustl", "wustl_keepIdleTime_temporal", "wustl_temporal"]
+    d = df[df["dataset"].isin(cols)]
+    if set(d["dataset"]) != set(cols):
+        return None
+    n = d.groupby("dataset")["n_test"].unique()
+    for a, b in (cols[:2], cols[2:]):
+        if list(n[a]) != list(n[b]):
+            raise SystemExit(f"{a} y {b} tienen distinto test ({n[a]} y {n[b]}): repite 02_prepare.py --keep-columns")
+    d = d[d["k"] == d.groupby("dataset")["k"].transform("max")]
+    m = d.groupby(["model", "variant", "dataset"])["f1_macro"].mean().unstack("dataset")
+    lines = [r"\begin{tabular}{lcccc}", r"\toprule",
+             r" & \multicolumn{2}{c}{\textbf{Random split}} & \multicolumn{2}{c}{\textbf{Temporal split}} \\",
+             r"\cmidrule(lr){2-3}\cmidrule(lr){4-5}",
+             r"\textbf{Model} & \textbf{Kept} & \textbf{Removed} & \textbf{Kept} & \textbf{Removed} \\", r"\midrule"]
+    for label, model, params in IDLE_CONFIGS:
+        r = m.loc[(model, json.dumps(params, sort_keys=True))]
+        lines.append(f"{label} & " + " & ".join(f"{r[c]:.3f}" for c in cols) + r" \\")
+    return "\n".join(lines + [r"\bottomrule", r"\end{tabular}"]) + "\n"
+
+
 def fmt(m, s):
     if pd.isna(m):
         return "--"
@@ -87,7 +122,7 @@ def fmt(m, s):
 
 def latex(t, n_features):
     lines = [r"\begin{tabular}{llccc}", r"\toprule",
-             r"\textbf{Family} & \textbf{Configuration} & \textbf{Paper split} & \textbf{5 random splits} & \textbf{Temporal split} \\",
+             r"\textbf{Family} & \textbf{Configuration} & \textbf{Main split} & \textbf{5 random splits} & \textbf{Temporal split} \\",
              r"\midrule"]
     for ds, configs in PAPER_CONFIGS.items():
         lines.append(rf"\multicolumn{{5}}{{l}}{{\emph{{{NAMES[ds]}}}}} \\")
@@ -114,12 +149,17 @@ def main():
     ap.add_argument("--out", default="analisis")
     args = ap.parse_args()
     df = load(args.results)
+    idle = latex_idletime(df)
+    df = df[~df["dataset"].str.contains("_keep")]   # solo para la tabla de IdleTime
     n_features = df[df["partition"] == "paper"].groupby("base")["k"].max().to_dict()
     t = summarize(df)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     t.sort_values(["base", "f1_paper"], ascending=[True, False]).to_csv(out / "robustness.csv", index=False)
     (out / "t_robustness.tex").write_text(latex(t, n_features))
+    if idle:
+        (out / "t_idletime.tex").write_text(idle)
+        print(f"escrito {out / 't_idletime.tex'}\n{idle}")
     show = t[t["n_temporal"] > 0].sort_values(["base", "f1_paper"], ascending=[True, False])
     with pd.option_context("display.width", 200, "display.max_columns", 20):
         print(show[["base", "model", "variant", "k", "f1_paper", "f1_splits_mean", "f1_splits_sd",

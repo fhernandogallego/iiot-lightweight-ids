@@ -7,6 +7,7 @@ responsable:
      tiene en entrenamiento, variable a variable (deriva temporal).
   2. Entrena un árbol (profundidad 16), mira el recall de cada clase en prueba y, para las clases con
      recall < 0,5, quita la variable más importante y reentrena, hasta 6 veces, anotando el recall.
+     La secuencia es acumulativa, así que además se quita cada una de esas variables POR SEPARADO.
 
 Uso:
   python 12_check_drift.py --data "$PROC/wustl_temporal" --out results/drift_wustl.json
@@ -74,14 +75,17 @@ def main():
                 steps.append({"dropped": top, "recall_after": rec2.get(cls)})
                 if rec2.get(cls, 0) >= 0.9:
                     break
-            entry["ablation"] = steps
+            entry["ablation"] = steps   # acumulativa
+            entry["drop_one"] = {s["dropped"]: fit_recall(train, test, [f for f in feats if f != s["dropped"]],
+                                                          args.seed)[0].get(cls) for s in steps}
             rec_, imp, _ = fit_recall(train, test, feats, args.seed)  # restaura para la siguiente clase
         report["classes"][cls] = entry
         print(f"\n== {cls}: recall {r}")
         print("   variables con menos filas de prueba dentro del rango de entrenamiento:",
               ", ".join(f"{f} {v}" for v, f in worst))
         for s in entry.get("ablation", []):
-            print(f"   sin {s['dropped']:20s} -> recall {s['recall_after']}")
+            print(f"   sin {s['dropped']:20s} -> recall {s['recall_after']} (acumulado) | "
+                  f"{entry['drop_one'][s['dropped']]} (quitando solo esta)")
 
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(report, indent=1, ensure_ascii=False))

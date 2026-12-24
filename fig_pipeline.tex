@@ -1,0 +1,28 @@
+% Flujo de evaluación del artículo 1 (TikZ). Se incluye con \input dentro de \resizebox.
+\usetikzlibrary{positioning,arrows.meta}
+\begin{tikzpicture}[
+  font=\sffamily\small,
+  box/.style={draw=#1, line width=0.8pt, rounded corners=3pt, fill=#1!8, align=center,
+              minimum height=2.2cm, text width=2.7cm, inner sep=4pt},
+  box/.default={black!60},
+  arr/.style={-{Stealth[length=2.6mm]}, line width=0.9pt, black!70},
+  lab/.style={font=\sffamily\scriptsize, text=black!70, align=center}
+]
+\definecolor{cdata}{HTML}{257DE0}
+\definecolor{cmodel}{HTML}{00B894}
+\definecolor{cmetric}{HTML}{F47230}
+
+\node[box=cdata] (raw) {\textbf{Raw data}\\[2pt]\scriptsize Edge-IIoTset\\ 157,800 rows\\ WUSTL-IIoT-2021\\ 1,194,464 rows};
+\node[box=cdata, right=0.7cm of raw] (clean) {\textbf{Cleaning}\\[2pt]\scriptsize filter invalid times\\ and identifiers\\ (addresses, ports, times,\\ payloads, checksums)\\ one-hot, drop constants};
+\node[box=cdata, right=0.7cm of clean] (dedup) {\textbf{Deduplication}\\[2pt]\scriptsize drop exact duplicates\\ \emph{before} splitting\\ stratified split\\ 70 / 15 / 15};
+\node[box=cmodel, right=0.7cm of dedup] (fit) {\textbf{Training}\\[2pt]\scriptsize MI ranking on train\\ top 5, 10, 20 or all\\ 5 families, 20 configs\\ int8 for MLPs\\ 5 seeds};
+\node[box=cmetric, right=0.7cm of fit] (eval) {\textbf{Evaluation}\\[2pt]\scriptsize macro-F1, per-class F1\\ detection and FP rate\\ latency (1 thread)\\ size, training time};
+
+\draw[arr] (raw) -- (clean);
+\draw[arr] (clean) -- (dedup);
+\draw[arr] (dedup) -- (fit);
+\draw[arr] (fit) -- (eval);
+
+\node[lab, below=0.25cm of fit] {validation set:\\ early stopping};
+\node[lab, below=0.25cm of eval] {Pareto fronts\\ F1 vs.\ latency and size};
+\end{tikzpicture}

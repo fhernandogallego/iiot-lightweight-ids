@@ -5,8 +5,9 @@ Para cada versión de la limpieza mide, sobre el CSV original SIN deduplicar:
   * cuántas filas son copias exactas de otra (mismas variables y misma etiqueta);
   * cuántas filas son AMBIGUAS: su vector de variables aparece también con otra etiqueta,
     así que ningún modelo puede acertarlas todas;
-  * la cota del clasificador oráculo: asigna a cada vector su etiqueta mayoritaria. Es el
-    máximo de accuracy y F1 alcanzable con esas variables, sea cual sea el modelo.
+  * el clasificador mayoritario: asigna a cada vector su etiqueta más frecuente. Su accuracy es el
+    máximo que puede alcanzar cualquier modelo con esas variables. Su F1 macro NO es un máximo: al
+    no ser aditivo, otra asignación puede dar un F1 macro algo mayor.
 
 Versiones de la limpieza:
   v3           la del artículo (02_prepare.py)
@@ -14,8 +15,8 @@ Versiones de la limpieza:
   v1           la primera: además conserva http.request.version, udp.stream, tcp.ack_raw y checksums
   v3_puertos   v3 conservando los puertos
   con_ids      sin quitar ninguna columna (identificadores incluidos, en crudo): es lo que
-               «ve» un trabajo que no elimina identificadores; su cota del oráculo se
-               compara con la de v3 en la discusión del artículo
+               «ve» un trabajo que no elimina identificadores; su clasificador mayoritario
+               se compara con el de v3 en la discusión del artículo (también sin las filas desplazadas)
 
     python 06_audit_duplicates.py --dataset edgeiiot --csv "$EDGE_CSV" --out results/audit_edgeiiot.json
 """
@@ -43,7 +44,7 @@ def audit(X, y):
     exact_dup = int(df.duplicated().sum())
     labels_per_vec = df.groupby("h")["y"].nunique()
     ambiguous = df["h"].map(labels_per_vec).to_numpy() > 1
-    # Oráculo: etiqueta mayoritaria de cada vector (empates: la primera en orden alfabético)
+    # Clasificador mayoritario: etiqueta mayoritaria de cada vector (empates: la primera en orden alfabético)
     counts = df.groupby(["h", "y"]).size().rename("c").reset_index()
     counts = counts.sort_values(["h", "c", "y"], ascending=[True, False, True])
     majority = counts.drop_duplicates("h").set_index("h")["y"]
@@ -56,7 +57,7 @@ def audit(X, y):
             "rows": int(len(g)),
             "unique_vectors": int(g["h"].nunique()),
             "ambiguous_share": float(ambiguous[idx].mean()),
-            "oracle_recall": float((oracle[idx] == c).mean()),
+            "majority_recall": float((oracle[idx] == c).mean()),
         }
     return {
         "rows": n,
@@ -66,8 +67,8 @@ def audit(X, y):
         "unique_vectors": int(df["h"].nunique()),
         "ambiguous_rows": int(ambiguous.sum()),
         "ambiguous_share": float(ambiguous.mean()),
-        "oracle_accuracy": float((oracle == df["y"].to_numpy()).mean()),
-        "oracle_f1_macro": float(f1_score(df["y"], oracle, average="macro")),
+        "majority_accuracy_upper_bound": float((oracle == df["y"].to_numpy()).mean()),
+        "majority_f1_macro": float(f1_score(df["y"], oracle, average="macro")),
         "per_class": per_class,
     }
 
@@ -86,10 +87,12 @@ def main():
         versions["v1"] = (dict(v2, drop=[c for c in v2["drop"] if c not in V2_ONLY]), False)
     versions["con_ids"] = (dict(base, drop=[]), True)
 
+    if args.dataset == "edgeiiot":
+        versions["con_ids_full"] = (dict(base, drop=[], require_time=False), True)
     report = {"dataset": args.dataset, "versions": {}}
     for name, (cfg, keep_ports) in versions.items():
         X, y, *_ = prep.load(args.csv, cfg, keep_ports)
-        if name == "con_ids":
+        if name in {"con_ids", "con_ids_full"}:
             # Sin codificar: encode() quitaría las columnas de texto con muchos valores
             # (direcciones, marcas de tiempo), que son justo los identificadores
             for c in X.columns:
@@ -101,11 +104,11 @@ def main():
         report["versions"][name] = r
         print(f"\n== {args.dataset} / {name}: {r['rows']:,} filas, {r['n_features']} variables")
         print(f"duplicados exactos {r['exact_duplicates_share']:.1%} | filas ambiguas {r['ambiguous_share']:.1%} | "
-              f"oráculo: accuracy {r['oracle_accuracy']:.3f}, F1 macro {r['oracle_f1_macro']:.3f}")
-        print(f"  {'clase':<24}{'filas':>9}{'únicos':>9}{'ambiguas':>10}{'recall oráculo':>16}")
-        for c, p in sorted(r["per_class"].items(), key=lambda kv: kv[1]["oracle_recall"]):
+              f"mayoritario: accuracy {r['majority_accuracy_upper_bound']:.3f} (máximo), F1 macro {r['majority_f1_macro']:.3f}")
+        print(f"  {'clase':<24}{'filas':>9}{'únicos':>9}{'ambiguas':>10}{'recall mayorit.':>16}")
+        for c, p in sorted(r["per_class"].items(), key=lambda kv: kv[1]["majority_recall"]):
             print(f"  {c:<24}{p['rows']:>9,}{p['unique_vectors']:>9,}{p['ambiguous_share']:>10.1%}"
-                  f"{p['oracle_recall']:>16.3f}")
+                  f"{p['majority_recall']:>16.3f}")
 
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(report, indent=2, ensure_ascii=False))

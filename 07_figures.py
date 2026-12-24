@@ -111,28 +111,37 @@ def fig_pareto(agg, cost, flag, xlabel, out, name):
         g = agg[agg["base"] == ds]
         ax.scatter(g[cost], g["f1"], s=14, color=MUTED, edgecolor="none", label="All configurations")
         pf = g[g[flag]].sort_values(cost)
-        ax.step(pf[cost], pf["f1"], where="post", color=BLUE, lw=1.2, zorder=3)
+        # El frente se elige en validación: su F1 de test puede bajar un poco de un punto al siguiente.
+        # La línea une el mejor F1 de test alcanzado hasta cada coste.
+        ax.step(pf[cost], pf["f1"].cummax(), where="post", color=BLUE, lw=1.2, zorder=3)
         ax.scatter(pf[cost], pf["f1"], s=22, color=BLUE, edgecolor="white", linewidth=0.8, zorder=4,
-                   label="Pareto front")
+                   label="Pareto front (chosen on validation)")
         ax.set_xscale("log")
         ax.set_xlabel(xlabel)
         ax.set_title(DS_NAME[ds], loc="left")
         lo = max(0.5, np.floor(g["f1"].min() * 20) / 20)
         ax.set_ylim(lo, 1.0)
-        # Etiquetas solo en el frente, una por configuración (la de mayor F1 si se repite con otro
-        # k), en una columna a la izquierda de cada punto y separadas en vertical para no pisarse
-        lab = pf.sort_values("f1").drop_duplicates("config", keep="last").sort_values("f1", ascending=False)
-        gap = (1.0 - lo) * 0.065
-        y_prev = None
+        # Etiquetas: el primer punto del frente, los que suben el F1 de test al menos 0,02 sobre el último
+        # etiquetado, el árbol de profundidad 16 con 5 variables y el último punto. Van arriba y a la izquierda, donde no puede haber configuraciones
+        # (sería mejor y más barata), separadas en vertical para no pisarse
+        keep, last = [], -1.0
+        for i, r in pf.iterrows():
+            if r["f1"] >= last + 0.02:
+                keep.append(i)
+                last = r["f1"]
+        keep += list(pf.index[pf["config"].eq("dtree {max_depth: 16}") & pf["k"].eq(5)]) + [pf.index[-1]]
+        lab = pf.loc[list(dict.fromkeys(keep))]
+        lab = lab.assign(r3=lab["f1"].round(3)).sort_values(["r3", cost])
+        gap, y_prev = (1.0 - lo) * 0.06, -1.0
         for _, r in lab.iterrows():
-            yl = r["f1"] - gap * 0.3 if y_prev is None else min(r["f1"] - gap * 0.3, y_prev - gap)
-            y_prev = yl
-            ax.annotate(f"{short(r['config'])}, k={int(r['k'])}", (r[cost], r["f1"]),
-                        xytext=(r[cost] * 1.25, yl), fontsize=6, color=INK, va="center",
+            y_prev = max(r["f1"] + gap * 0.45, y_prev + gap)
+            ax.annotate(f"{short(r['config'])}, k={int(r['k'])}", (r[cost], r["f1"]), xytext=(r[cost] * 0.86, y_prev),
+                        fontsize=6, color=INK, ha="right", va="center",
                         arrowprops=dict(arrowstyle="-", color=MUTED, lw=0.5, shrinkA=0, shrinkB=3))
+        ax.set_xlim(g[cost].min() / (14 if cost == "lat_us" else 60), g[cost].max() * 1.6)
     axes[0].set_ylabel("Macro-F1 (mean of 5 seeds)")
-    axes[1].legend(loc="lower right", frameon=False)
-    fig.tight_layout()
+    fig.tight_layout(rect=(0, 0, 1, 0.94))
+    fig.legend(*axes[1].get_legend_handles_labels(), loc="upper right", ncol=2, frameon=False)
     save(fig, out, name)
 
 
@@ -141,8 +150,7 @@ def fig_features(agg, out):
     for ax, ds in zip(axes, ["wustl", "edgeiiot"]):
         g = agg[agg["base"] == ds]
         kmax = g["k"].max()
-        full = g[g["k"] == kmax]
-        best = full.loc[full.groupby("family")["f1"].idxmax()]
+        best = an.best_per_family(g)
         ends = []
         for fam in ["boosting", "tree", "forest", "nn", "linear"]:
             cfg = best[best["family"] == fam]["config"].iloc[0]
@@ -174,8 +182,7 @@ def fig_features(agg, out):
 
 def fig_per_class(df, agg, out, ds="edgeiiot"):
     g = agg[agg["base"] == ds]
-    full = g[g["k"] == g["k"].max()]
-    best = full.loc[full.groupby("family")["f1"].idxmax()].sort_values("f1", ascending=False)
+    best = an.best_per_family(g)
     d = df[df["dedup"] & (df["base"] == ds) & (df["k"] == g["k"].max())]
     cols = {}
     for _, b in best.iterrows():
@@ -198,7 +205,7 @@ def fig_per_class(df, agg, out, ds="edgeiiot"):
     cb = fig.colorbar(im, ax=ax, fraction=0.04, pad=0.02)
     cb.outline.set_visible(False)
     cb.set_label("F1 (mean of 5 seeds)")
-    ax.set_title(f"{DS_NAME[ds]}: per-class F1, best configuration of each family", loc="left")
+    ax.set_title(f"{DS_NAME[ds]}: per-class F1, selected configuration of each family", loc="left")
     save(fig, out, "fig_per_class")
 
 
@@ -207,14 +214,14 @@ def fig_confusion(path, out):
     classes = rep["classes"]
     panels = [("dtree {\"max_depth\": null}", "Decision tree (no depth limit)"),
               ("lgbm {\"n_estimators\": 500, \"num_leaves\": 63}", "LightGBM 500×63")]
-    fig, axes = plt.subplots(1, 2, figsize=(FULL_W, 3.6), sharey=True)
+    fig, axes = plt.subplots(1, 2, figsize=(FULL_W, 4.0), sharey=True)
     for ax, (key, title) in zip(axes, panels):
         cm = np.array(rep["models"][key]["confusion_sum"], dtype=float)
         cm = cm / cm.sum(axis=1, keepdims=True).clip(min=1)
         im = ax.imshow(cm, cmap="Blues", vmin=0, vmax=1)
         n = len(classes)
-        ax.set_xticks(range(n), classes, rotation=60, ha="right", fontsize=5.5)
-        ax.set_yticks(range(n), classes, fontsize=5.5)
+        ax.set_xticks(range(n), classes, rotation=60, ha="right", fontsize=6.5)
+        ax.set_yticks(range(n), classes, fontsize=6.5)
         ax.grid(False)
         for sp in ax.spines.values():
             sp.set_visible(False)
@@ -222,7 +229,7 @@ def fig_confusion(path, out):
             for j in range(n):
                 v = cm[i, j]
                 if i == j or v >= 0.05:   # etiquetas selectivas: diagonal y confusiones de al menos 5 %
-                    ax.text(j, i, f"{100 * v:.0f}", ha="center", va="center", fontsize=4.5,
+                    ax.text(j, i, f"{100 * v:.0f}", ha="center", va="center", fontsize=6,
                             color="white" if v > 0.6 else INK)
         f1 = rep["models"][key]["f1_macro_mean"]
         ax.set_title(f"{title}\nmacro-F1 {f1:.3f} (mean of 5 seeds)", loc="left")
@@ -246,21 +253,13 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
 
     df = an.load(args.results)
-    d = df[df["dedup"]]
-    agg = (d.groupby(["base", "family", "config", "k"])
-           .agg(f1=("f1_macro", "mean"), lat_us=("latency_single_us", "mean"), size_kb=("size_kb", "mean"))
-           .reset_index())
-    agg["pareto_lat"] = False
-    agg["pareto_size"] = False
-    for _, g in agg.groupby("base"):
-        agg.loc[g.index, "pareto_lat"] = an.pareto(g, "lat_us")
-        agg.loc[g.index, "pareto_size"] = an.pareto(g, "size_kb")
+    agg = an.aggregate(df)   # la selección (frentes y mejor de cada familia) se hace en validación
 
     print(f"figuras en {out}:")
     fig_dedup(Path(args.meta), out)
     fig_pareto(agg, "lat_us", "pareto_lat", "Single-sample latency, 1 CPU thread (µs, log scale)",
                out, "fig_pareto_latency")
-    fig_pareto(agg, "size_kb", "pareto_size", "Serialized model size (KB, log scale)", out, "fig_pareto_size")
+    fig_pareto(agg, "size_kb", "pareto_size", "Serialized model size (KiB, log scale)", out, "fig_pareto_size")
     fig_features(agg, out)
     fig_per_class(df, agg, out)
     if args.confusion and Path(args.confusion).exists():

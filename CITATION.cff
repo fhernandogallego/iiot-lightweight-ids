@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use this code, please cite the paper."
-title: "Lightweight Intrusion Detection for the Industrial Internet of Things: A Leakage-Free Audit of Edge-IIoTset and an Accuracy-Efficiency Trade-Off Analysis"
+title: "Lightweight Intrusion Detection for the Industrial Internet of Things: Data Quality and Accuracy–Efficiency Trade-Offs on Edge-IIoTset and WUSTL-IIoT-2021"
 type: software
 license: MIT
 repository-code: "https://github.com/fhernandogallego/iiot-lightweight-ids"

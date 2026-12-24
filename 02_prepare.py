@@ -16,14 +16,17 @@ Decisiones de protocolo (van al apartado de metodología del artículo):
   * Edge-IIoTset: se eliminan las filas sin hora válida en frame.time. Son TODAS las de DDoS_UDP y
     MITM: tienen las columnas desplazadas (puertos e índices de flujo caen en icmp.seq_le,
     dns.qry.name, tcp.len...) y sin esos valores cada clase se queda en un único vector.
-  * WUSTL-IIoT-2021: IdleTime es la hora de captura (época Unix), no un tiempo de inactividad.
+  * WUSTL-IIoT-2021: IdleTime sigue el orden de captura sin coincidir en fecha con StartTime.
   * Se eliminan duplicados exactos ANTES de partir, para que una misma fila no
     aparezca en train y en test.
   * Partición estratificada 70/15/15 con semilla fija (--split random, la del artículo).
   * --split temporal: dentro de cada clase, las filas se ordenan por su marca de tiempo y el
     primer 70 % va a train, el 15 % siguiente a val y el último 15 % a test. Así ninguna fila
-    de test es anterior a las de train de su clase y las filas de una misma sesión quedan
-    juntas. Se hace por clase porque cada ataque se capturó en una ventana de tiempo distinta.
+    de test es anterior a las de train de su clase. En Edge-IIoTset el orden es el de la hora del
+    día, porque el CSV perdió la fecha. NO separa conexiones: las que cruzan un corte quedan a los
+    dos lados. Se hace por clase porque cada ataque se capturó en una ventana de tiempo distinta.
+  * --keep-columns: los duplicados se buscan sin las columnas conservadas, así que las filas y la
+    partición son las mismas que sin ellas y las dos versiones se comparan sobre el mismo test.
   * El escalado NO se hace aquí: se ajusta solo con train dentro de cada modelo.
 """
 
@@ -59,7 +62,7 @@ DATASETS = {
     "wustl": {
         "label_multi": "Traffic",
         "label_bin": "Target",
-        # IdleTime: hora de captura en época Unix (Spearman 0,999 con StartTime)
+        # IdleTime: proxy del orden de captura (Spearman 0,999 con StartTime)
         "drop": ["StartTime", "LastTime", "IdleTime", "SrcAddr", "DstAddr", "sIpId", "dIpId"],
         "ports": ["Sport", "Dport"],
         "time": "StartTime",
@@ -233,9 +236,13 @@ def main():
     if args.split == "temporal":
         full["_time"] = time_s
     feat_cols = list(X.columns)
-    dup_mask = full.duplicated(subset=feat_cols + ["label_multi", "label_bin"])
+    kept_extra = safe_names(args.keep_columns)
+    dedup_cols = [c for c in feat_cols if c not in kept_extra]   # mismas filas con y sin --keep-columns
+    if len(dedup_cols) != len(feat_cols) - len(kept_extra):
+        raise SystemExit(f"--keep-columns: columna constante o codificada, no se puede comparar: {args.keep_columns}")
+    dup_mask = full.duplicated(subset=dedup_cols + ["label_multi", "label_bin"])
     n_dups = int(dup_mask.sum())
-    contradictory = int(full[~dup_mask].duplicated(subset=feat_cols, keep=False).sum())
+    contradictory = int(full[~dup_mask].duplicated(subset=dedup_cols, keep=False).sum())
     if not args.no_dedup:
         full = full[~dup_mask]
 
@@ -266,6 +273,7 @@ def main():
         "rows_after_dedup": int(len(full)),
         "exact_duplicates": int(n_dups),
         "contradictory_rows": contradictory,
+        "kept_columns_ignored_in_dedup": kept_extra,
         "dropped_identifier_cols": dropped,
         "onehot_cols": onehot,
         "dropped_high_cardinality_cols": high_card,

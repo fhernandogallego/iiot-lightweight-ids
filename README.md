@@ -1,15 +1,15 @@
 # Lightweight machine learning for IIoT intrusion detection
 
-Code for the paper *Lightweight Intrusion Detection for the Industrial Internet of Things: A Leakage-Free Audit of Edge-IIoTset and an Accuracy–Efficiency Trade-Off Analysis* (N. Soiza, D. García-Santos, D. Vasilev-Vasilev and F. Hernando-Gallego).
+Code for the paper *Lightweight Intrusion Detection for the Industrial Internet of Things: Data Quality and Accuracy–Efficiency Trade-Offs on Edge-IIoTset and WUSTL-IIoT-2021* (N. Soiza, D. García-Santos, D. Vasilev-Vasilev and F. Hernando-Gallego).
 
-The code compares 20 configurations from five model families (logistic regression, decision trees, forests, gradient boosting and small neural networks) on Edge-IIoTset and WUSTL-IIoT-2021, under a leakage-free protocol:
+The code compares 20 configurations from five model families (logistic regression, decision trees, forests, gradient boosting and small neural networks) on Edge-IIoTset and WUSTL-IIoT-2021, with the following protocol:
 
-- two defects of the data are removed first: in Edge-IIoTset, all the rows of DDoS_UDP and MITM have shifted columns; in WUSTL-IIoT-2021, the feature `IdleTime` is a capture timestamp;
+- two defects of the data are removed first: in the ML file of Edge-IIoTset, all the rows of DDoS_UDP and MITM lack valid capture times and exhibit schema errors; in WUSTL-IIoT-2021, the feature `IdleTime` holds timestamp-like values that follow the capture order;
 - identifier columns (addresses, timestamps, checksums, stream indices, ports) are removed and exact duplicates are dropped **before** the split;
-- one stratified 70/15/15 split per dataset, plus four more random splits and a temporal split to measure robustness; feature ranking (mutual information), scaling and fitting use the training set only;
+- one stratified 70/15/15 split per dataset, plus four more random splits and a temporal split to measure robustness; feature ranking (mutual information), scaling and fitting use the training set only, and the best configuration of each family and the Pareto fronts are selected with the validation set;
 - 5 to all features, int8 dynamic quantization of the MLPs and five seeds per configuration;
 - macro-F1 together with single-thread latency (one row and batch), serialized model size and training time;
-- an audit of duplicates, rows with the same features and different labels, and the oracle bound with and without identifiers.
+- an audit of duplicates, rows with the same features and different labels, and the classifier that assigns to each feature vector its most frequent label, with and without identifiers (its accuracy is an upper bound for any model; its macro-F1 is not).
 
 ## Requirements
 
@@ -26,11 +26,11 @@ Edge-IIoTset is downloaded from Kaggle, so a Kaggle API token is needed in `~/.k
 ```bash
 bash run.sh prepare    # downloads both datasets and builds data/processed/{edgeiiot,wustl}
 bash run.sh bench      # full benchmark; results in results/bench/*.jsonl (resumable)
-bash run.sh nodedup    # same splits without deduplication (forests and boosting)
-bash run.sh audit      # environment, duplicates, oracle bound and confusion matrices
+bash run.sh nodedup    # splits made without removing duplicates (forests and boosting)
+bash run.sh audit      # environment, duplicates, ambiguous rows and confusion matrices
 bash run.sh robust     # four more random splits and a temporal split
-bash run.sh idletime   # WUSTL-IIoT-2021 with IdleTime kept, random and temporal split
-bash run.sh checks     # shifted columns, drifting features (after robust) and failing default settings
+bash run.sh idletime   # WUSTL-IIoT-2021 with IdleTime kept, same rows, random and temporal split
+bash run.sh checks     # shifted columns, drifting features and feature ablation (after robust), failing default settings
 bash run.sh figures    # tables in analysis/ and figures in analysis/figures/
 ```
 
@@ -45,19 +45,21 @@ Set `DATA_DIR` to store the data elsewhere and `NJOBS` to limit the number of th
 | `02_prepare.py` | Removes misaligned rows and identifier columns, encodes, counts and drops exact duplicates, and splits 70/15/15 (random or temporal) |
 | `03_smoke_test.py` | Quick check of the prepared data with a few models |
 | `04_benchmark.py` | Benchmark of one model family: detection metrics, latency, size and training time per run |
-| `05_analyze.py` | Summary tables and Pareto fronts |
-| `06_audit_duplicates.py` | Duplicates, ambiguous rows and oracle bound for several cleaning versions |
+| `05_analyze.py` | Summary tables and Pareto fronts, selected on the validation set |
+| `06_audit_duplicates.py` | Duplicates, ambiguous rows and majority classifier for several cleaning versions |
 | `07_figures.py` | Figures of the paper |
 | `08_confusion.py` | Confusion matrices of the decision trees and LightGBM (500 trees), five seeds |
-| `09_robustness.py` | Table of the five random splits and the temporal split |
+| `09_robustness.py` | Tables of the five random splits and the temporal split, and of the effect of `IdleTime` |
 | `11_check_alignment.py` | Checks, class by class, whether the columns of Edge-IIoTset hold the expected type of value |
 | `12_check_drift.py` | Looks for the features that make a decision tree fail on the temporal split |
 | `13_default_settings.py` | Default settings of LightGBM, XGBoost and int8 quantization that fail silently |
+| `14_feature_ablation.py` | Macro-F1 without the TCP, ICMP, DNS and UDP fields (Edge-IIoTset) or the TTL (WUSTL-IIoT-2021) that may describe the session |
 
 Code comments are in Spanish.
 
 ## Changes
 
+- **December 2026 (second update):** each run also stores the validation macro-F1 (`f1_macro_val`), which selects the best configurations; `--keep-columns` compares the same rows with and without a column. Results without `f1_macro_val` must be computed again.
 - **December 2026:** `IdleTime` (WUSTL-IIoT-2021) and the misaligned rows (Edge-IIoTset) are now removed. Results obtained with earlier versions of this code are not comparable. Delete `data/processed` and `results` before running it again.
 
 ## Data
@@ -71,3 +73,5 @@ M. Zolanvari, A. Ghubaish and R. Jain, "ADDAI: Anomaly detection using distribut
 ## License
 
 MIT (see `LICENSE`). If you use this code, please cite the paper (see `CITATION.cff`).
+
+Historical results without validation scores use exploratory test rankings. Run in a fresh directory to select models by validation score.

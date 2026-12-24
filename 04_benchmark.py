@@ -11,10 +11,13 @@ Uso:
 Familias: linear, tree, forest, boosting, nn (ver FAMILIES).
 
 Decisiones de medida (van a la metodología):
-  * Métricas de detección sobre test; val solo para la parada temprana de las redes.
+  * Métricas de detección sobre test. val se usa para la parada temprana de las redes y para
+    f1_macro_val, con el que 05_analyze.py elige la mejor configuración de cada familia (no con test).
   * Latencia medida en CPU con 1 hilo, para emular un nodo de borde: por lotes
     (µs/muestra) y muestra a muestra (mediana de 200 llamadas).
-  * Tamaño = bytes del modelo serializado (joblib o state_dict de PyTorch).
+  * Tamaño = bytes del modelo serializado (joblib o state_dict de PyTorch), en KiB. El state_dict no
+    incluye la media y la desviación de la entrada (2 valores por variable).
+  * fit_seconds no incluye la cuantización: mlp_int8 lleva el tiempo del MLP del que sale.
   * El ranking de variables se calcula solo con train.
   * Si se repite el comando, salta las ejecuciones que ya estén en el .jsonl.
 """
@@ -300,7 +303,7 @@ def main():
     X_tr_all, y_tr_all, features = load_split(data_dir, "train")
     X_va, y_va, _ = load_split(data_dir, "val")
     X_te, y_te, _ = load_split(data_dir, "test")
-    le = LabelEncoder().fit(np.concatenate([y_tr_all, y_va, y_te]))
+    le = LabelEncoder().fit(y_tr_all)
     classes = [str(c) for c in le.classes_]
     y_va_enc, y_te_enc = le.transform(y_va), le.transform(y_te)
 
@@ -348,6 +351,7 @@ def main():
                     if (name, variant, k_label, seed) in done:
                         continue
                     pred = m.predict(Xte)
+                    f1_val = float(f1_score(y_va_enc, m.predict(Xva), average="macro"))
                     if args.family == "nn":
                         torch.set_num_threads(1)
                         batch_us, single_us = latency(m.predict, Xte, seed)
@@ -361,6 +365,7 @@ def main():
                         "dataset": dataset, "family": args.family, "model": name, "variant": variant,
                         "k": k_label, "seed": seed, "n_train": int(len(y_tr)), "n_test": int(len(y_te)),
                         **detection_metrics(y_te_enc, pred, classes),
+                        "f1_macro_val": f1_val,
                         "fit_seconds": fit_s,
                         "latency_batch_us": batch_us, "latency_single_us": single_us,
                         "size_kb": size / 1024, "n_params": n_params,

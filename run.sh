@@ -3,10 +3,10 @@
 #   bash run.sh prepare    -> download both datasets and build the deduplicated splits
 #   bash run.sh bench      -> full benchmark (2 datasets x 5 families x 5 seeds)
 #   bash run.sh nodedup    -> forests and boosting on the splits that keep the duplicates
-#   bash run.sh audit      -> environment, duplicates, ambiguous rows, oracle bound, confusion matrices
+#   bash run.sh audit      -> environment, duplicates, ambiguous rows, majority classifier, confusion matrices
 #   bash run.sh robust     -> four more random splits and a temporal split
-#   bash run.sh idletime   -> WUSTL-IIoT-2021 with the timestamp IdleTime, random and temporal split
-#   bash run.sh checks     -> shifted columns, features that drift over time and failing default settings
+#   bash run.sh idletime   -> WUSTL-IIoT-2021 with IdleTime kept, same rows, random and temporal split
+#   bash run.sh checks     -> shifted columns, features that drift over time, feature ablation and failing default settings
 #   bash run.sh figures    -> tables and figures of the paper
 # Interrupted runs can be restarted: finished configurations are skipped.
 set -euo pipefail
@@ -84,6 +84,7 @@ case "$MODE" in
     python 11_check_alignment.py --csv "$EDGE_CSV" --out "$OUT/alignment_edgeiiot.json"
     for DS in edgeiiot wustl; do
       python 12_check_drift.py --data "$PROC/${DS}_temporal" --out "$OUT/drift_$DS.json"   # needs "robust"
+      python 14_feature_ablation.py --data "$PROC/$DS" "$PROC/${DS}_temporal" --out "$OUT/ablation_$DS.json" --n-jobs "$NJOBS"
       for M in lgbm xgb mlp; do
         python 13_default_settings.py --model "$M" --data "$PROC/$DS" --out "$OUT/defaults_${DS}_$M.json" --n-jobs "$NJOBS"
       done
