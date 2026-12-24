@@ -1,22 +1,23 @@
 % Flujo de evaluación del artículo 1 (TikZ). Se incluye con \input dentro de \resizebox.
 \usetikzlibrary{positioning,arrows.meta}
+\providecommand{\ttl}[1]{{\fontsize{11}{13}\selectfont\bfseries #1}\\[3pt]}
 \begin{tikzpicture}[
-  font=\sffamily\small,
+  font=\sffamily\fontsize{10}{12}\selectfont,
   box/.style={draw=#1, line width=0.8pt, rounded corners=3pt, fill=#1!8, align=center,
-              minimum height=2.2cm, text width=2.7cm, inner sep=4pt},
+              minimum height=3.7cm, text width=3.25cm, inner sep=3pt},
   box/.default={black!60},
-  arr/.style={-{Stealth[length=2.6mm]}, line width=0.9pt, black!70},
-  lab/.style={font=\sffamily\scriptsize, text=black!70, align=center}
+  arr/.style={-{Stealth[length=2mm]}, line width=0.9pt, black!70},
+  lab/.style={font=\sffamily\fontsize{10}{12}\selectfont, text=black!70, align=center}
 ]
 \definecolor{cdata}{HTML}{257DE0}
 \definecolor{cmodel}{HTML}{00B894}
 \definecolor{cmetric}{HTML}{F47230}
 
-\node[box=cdata] (raw) {\textbf{Raw data}\\[2pt]\scriptsize Edge-IIoTset\\ 157,800 rows\\ WUSTL-IIoT-2021\\ 1,194,464 rows};
-\node[box=cdata, right=0.7cm of raw] (clean) {\textbf{Cleaning}\\[2pt]\scriptsize filter invalid times\\ and identifiers\\ (addresses, ports, times,\\ payloads, checksums)\\ one-hot, drop constants};
-\node[box=cdata, right=0.7cm of clean] (dedup) {\textbf{Deduplication}\\[2pt]\scriptsize drop exact duplicates\\ \emph{before} splitting\\ stratified split\\ 70 / 15 / 15};
-\node[box=cmodel, right=0.7cm of dedup] (fit) {\textbf{Training}\\[2pt]\scriptsize MI ranking on train\\ top 5, 10, 20 or all\\ 5 families, 20 configs\\ int8 for MLPs\\ 5 seeds};
-\node[box=cmetric, right=0.7cm of fit] (eval) {\textbf{Evaluation}\\[2pt]\scriptsize macro-F1, per-class F1\\ detection and FP rate\\ latency (1 thread)\\ size, training time};
+\node[box=cdata] (raw) {\ttl{Raw data}Edge-IIoTset\\ 157,800 rows\\[4pt] WUSTL-IIoT-2021\\ 1,194,464 rows};
+\node[box=cdata, right=0.45cm of raw] (clean) {\ttl{Cleaning}filter invalid times\\ and identifiers\\ (addresses, ports,\\ times, payloads,\\ checksums), one-hot,\\ drop constants};
+\node[box=cdata, right=0.45cm of clean] (dedup) {\ttl{Deduplication}drop exact\\ duplicates \emph{before}\\ splitting; stratified\\ split 70 / 15 / 15};
+\node[box=cmodel, right=0.45cm of dedup] (fit) {\ttl{Training}MI ranking on train\\ top 5, 10, 20 or all\\ 5 families\\ 20 configurations\\ int8 for MLPs\\ 5 seeds};
+\node[box=cmetric, right=0.45cm of fit] (eval) {\ttl{Evaluation}macro-F1\\ per-class F1\\ detection, FP rate\\ latency (1 thread)\\ size, training time};
 
 \draw[arr] (raw) -- (clean);
 \draw[arr] (clean) -- (dedup);
