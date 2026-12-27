@@ -38,6 +38,50 @@ bash run.sh figures    # tables in analysis/ and figures in analysis/figures/
 
 Set `DATA_DIR` to store the data elsewhere and `NJOBS` to limit the number of threads.
 
+## Reproduce the fixed-test control (Table 13)
+
+This Edge-IIoTset experiment runs independently of the full benchmark and grouped cross-validation. Use the original `ML-EdgeIIoT-dataset.csv` in its original row order. From the repository root, use a fresh Python 3.11 environment and set `CSV` to the file on your machine. The control only needs the packages below.
+
+```bash
+python -m pip install numpy==2.2.6 pandas==2.2.3 scikit-learn==1.7.2 lightgbm==4.6.0 joblib threadpoolctl
+CSV="/path/to/ML-EdgeIIoT-dataset.csv"
+mkdir -p results
+python 18_fixed_control.py --csv "$CSV" --split results/fold0_3.mask --freeze
+python 18_fixed_control.py --csv "$CSV" --split results/fold0_3.mask --check
+python 18_fixed_control.py --csv "$CSV" --split results/fold0_3.mask --out results/fixed --jobs 8
+```
+
+- **Freeze once.** Use scikit-learn 1.7.2 to recreate the fourth grouped fold for seed 0. The mask stores fold membership and a checksum. The script refuses to overwrite an existing mask.
+- **Check before fitting.** This verifies the encoded input, group separation and fixed test composition. Keep the same mask for all runs. If verification fails, check the CSV, row order and package versions.
+- **Fit.** Adjust `--jobs` to the available CPU threads. Each run needs a fresh output directory. Successful completion prints `A1_FIXED_OK` and writes `results/fixed/control.json`. All generated files stay local.
+
+The smaller port-5900 group is excluded from every test. Each of five seeds uses the same test rows for four LightGBM fits.
+
+| Condition | Training rows | Feature selection |
+|---|---|---|
+| `base` | Other four folds | Top ten ranked on those folds |
+| `plus` | Base plus the smaller group | Same as base |
+| `repeat` | Base plus an equal number of normal rows sampled from base with replacement | Same as base |
+| `rerank` | Same as plus | Recomputed on the augmented training set |
+
+Compare conditions within each seed. The repetitions share a test set. To obtain the table columns, run the following from the repository root.
+
+```bash
+python - <<'PY'
+import json
+from pathlib import Path
+
+data = json.loads(Path("results/fixed/control.json").read_text())
+print("seed arm group_FP total_FP FPR_percent missed_attacks")
+for row in data["runs"]:
+    fp = row["target_fp"] + row["other_fp"]
+    print(row["seed"], row["arm"], row["target_fp"], fp,
+          round(100 * fp / data["normal"], 2), row["missed_attacks"])
+PY
+```
+
+Report each column's minimum and maximum across seeds for each condition. The denominators are `target` for the larger group, `normal` for all normal rows and `test - normal` for attacks. These counts refer to the fixed test only. Table 12 pools predictions from all five folds instead.
+
 ## Scripts
 
 | Script | Purpose |
@@ -58,6 +102,8 @@ Set `DATA_DIR` to store the data elsewhere and `NJOBS` to limit the number of th
 | `14_feature_ablation.py` | Macro-F1 without the TCP, ICMP, DNS and UDP fields (Edge-IIoTset) or the TTL (WUSTL-IIoT-2021) that may describe the session |
 | `15_recommended_models.py` | The recommended models (depth-16 tree with five features, LightGBM with ten) on every split, without the TCP numbers or the TTL, and stratified bootstrap intervals of their differences |
 | `16_connection_split.py` | Five-fold cross-validation in which no retained connection key is shared between training and test, against the same cross-validation by row, on both datasets (reads the original CSV files) |
+| `17_normal_support.py` | Runs during `bash run.sh connections`. Reconstructs grouped splits and bounds false positives for the two dominant port groups (Table 12). Use scikit-learn 1.7.2 for the original assignments. |
+| `18_fixed_control.py` | [Fixed-test comparison of four training conditions](#reproduce-the-fixed-test-control-table-13) on Edge-IIoTset (Table 13) |
 
 Code comments are in Spanish.
 
@@ -79,8 +125,3 @@ M. Zolanvari, A. Ghubaish and R. Jain, "ADDAI: Anomaly detection using distribut
 MIT (see `LICENSE`). If you use this code, please cite the paper (see `CITATION.cff`).
 
 Historical results without validation scores use exploratory test rankings. Run in a fresh directory to select models by validation score.
-
-
-### Audit of benign traffic
-
-The connections step also runs 17_normal_support.py. It reconstructs the Edge-IIoTset folds and bounds false positives for the two dominant port groups without refitting. Use scikit-learn 1.7.2 for the reported assignments.

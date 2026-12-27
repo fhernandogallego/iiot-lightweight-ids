@@ -3,6 +3,8 @@ results/
 analysis/
 logs/
 __pycache__/
+*.mask
+fixed/
 *.parquet
 *.zip
 *.csv
