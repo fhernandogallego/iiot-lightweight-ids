@@ -27,7 +27,7 @@ import pandas as pd
 PAPER_CONFIGS = {
     "edgeiiot": [
         ("Boosting", "LightGBM 500$\\times$63", "lgbm", {"n_estimators": 500, "num_leaves": 63}, None),
-        ("Boosting", "XGBoost, 200 trees, depth 6", "xgb", {"n_estimators": 200, "max_depth": 6}, None),
+        ("Boosting", "XGBoost, 200 rounds, depth 6", "xgb", {"n_estimators": 200, "max_depth": 6}, None),
         ("Boosting", "LightGBM 50$\\times$15, $k=10$", "lgbm", {"n_estimators": 50, "num_leaves": 15}, 10),
         ("Forest", "Extra trees, 100 trees", "extratrees", {"n_estimators": 100}, None),
         ("Tree", "Decision tree, unlimited depth", "dtree", {"max_depth": None}, None),
@@ -48,9 +48,9 @@ PAPER_CONFIGS = {
     ],
 }
 IDLE_CONFIGS = [
-    ("LightGBM (200 trees, 31 leaves)", "lgbm", {"n_estimators": 200, "num_leaves": 31}),
-    ("LightGBM (50 trees, 15 leaves)", "lgbm", {"n_estimators": 50, "num_leaves": 15}),
-    ("XGBoost (200 trees, depth 6)", "xgb", {"n_estimators": 200, "max_depth": 6}),
+    ("LightGBM (200 rounds, 31 leaves)", "lgbm", {"n_estimators": 200, "num_leaves": 31}),
+    ("LightGBM (50 rounds, 15 leaves)", "lgbm", {"n_estimators": 50, "num_leaves": 15}),
+    ("XGBoost (200 rounds, depth 6)", "xgb", {"n_estimators": 200, "max_depth": 6}),
     ("Decision tree (depth 16)", "dtree", {"max_depth": 16}),
     ("Random forest (100 trees)", "rf", {"n_estimators": 100, "max_depth": None}),
     ("Extra trees (100 trees)", "extratrees", {"n_estimators": 100}),

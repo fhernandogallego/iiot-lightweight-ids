@@ -57,7 +57,7 @@ Set `DATA_DIR` to store the data elsewhere and `NJOBS` to limit the number of th
 | `13_default_settings.py` | Default settings of LightGBM, XGBoost and int8 quantization that fail silently |
 | `14_feature_ablation.py` | Macro-F1 without the TCP, ICMP, DNS and UDP fields (Edge-IIoTset) or the TTL (WUSTL-IIoT-2021) that may describe the session |
 | `15_recommended_models.py` | The recommended models (depth-16 tree with five features, LightGBM with ten) on every split, without the TCP numbers or the TTL, and stratified bootstrap intervals of their differences |
-| `16_connection_split.py` | Five-fold cross-validation in which no connection is shared between training and test, against the same cross-validation by row, on both datasets (reads the original CSV files) |
+| `16_connection_split.py` | Five-fold cross-validation in which no retained connection key is shared between training and test, against the same cross-validation by row, on both datasets (reads the original CSV files) |
 
 Code comments are in Spanish.
 
@@ -79,3 +79,8 @@ M. Zolanvari, A. Ghubaish and R. Jain, "ADDAI: Anomaly detection using distribut
 MIT (see `LICENSE`). If you use this code, please cite the paper (see `CITATION.cff`).
 
 Historical results without validation scores use exploratory test rankings. Run in a fresh directory to select models by validation score.
+
+
+### Audit of benign traffic
+
+The connections step also runs 17_normal_support.py. It reconstructs the Edge-IIoTset folds and bounds false positives for the two dominant port groups without refitting. Use scikit-learn 1.7.2 for the reported assignments.

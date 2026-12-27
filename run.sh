@@ -102,6 +102,7 @@ case "$MODE" in
   connections)
     python 16_connection_split.py --dataset edgeiiot --csv "$EDGE_CSV"  --out "$OUT/connections" --n-jobs "$NJOBS"
     python 16_connection_split.py --dataset wustl    --csv "$WUSTL_CSV" --out "$OUT/connections" --n-jobs "$NJOBS"
+    python 17_normal_support.py --csv "$EDGE_CSV" --out "$OUT/connections"
     python 16_connection_split.py --out "$OUT/connections" --latex analysis
     ;;
   figures)
