@@ -82,6 +82,12 @@ PY
 
 Report each column's minimum and maximum across seeds for each condition. The denominators are `target` for the larger group, `normal` for all normal rows and `test - normal` for attacks. These counts refer to the fixed test only. Table 12 pools predictions from all five folds instead.
 
+To repeat the control without the TCP sequence and acknowledgment numbers (Table 14), reuse the same mask:
+
+```bash
+python 19_counter_control.py --csv "$CSV" --split results/fold0_3.mask --out results/counters.json --jobs 8
+```
+
 ## Scripts
 
 | Script | Purpose |
@@ -104,6 +110,7 @@ Report each column's minimum and maximum across seeds for each condition. The de
 | `16_connection_split.py` | Five-fold cross-validation in which no retained connection key is shared between training and test, against the same cross-validation by row, on both datasets (reads the original CSV files) |
 | `17_normal_support.py` | Runs during `bash run.sh connections`. Reconstructs grouped splits and bounds false positives for the two dominant port groups (Table 12). Use scikit-learn 1.7.2 for the original assignments. |
 | `18_fixed_control.py` | [Fixed-test comparison of four training conditions](#reproduce-the-fixed-test-control-table-13) on Edge-IIoTset (Table 13) |
+| `19_counter_control.py` | The same fixed-test comparison without the TCP sequence and acknowledgment numbers (Table 14) |
 
 Code comments are in Spanish.
 
