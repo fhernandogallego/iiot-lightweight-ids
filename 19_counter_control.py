@@ -1,9 +1,10 @@
-"""Repeat the fixed-test control of 18_fixed_control.py without the TCP counters (Table 14).
+"""Repeat the fixed-test control of 18_fixed_control.py with and without TCP counters.
 
     python 19_counter_control.py --csv ML-EdgeIIoT-dataset.csv --split fold0_3.mask --out counters.json --jobs 8
 
-Create the mask first with 18_fixed_control.py --freeze. The removed fields leave the ranking computed on the
-original training rows and the next features take their places. Test rows never enter training.
+Create the mask first with 18_fixed_control.py --freeze. For each seed, filter the baseline training
+ranking before selecting the top ten features. The three arms use the same test and feature set
+within each exclusion. Use a fresh JSON output path.
 """
 import argparse
 import json
@@ -25,6 +26,9 @@ def main():
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--jobs", type=int, default=1)
     args = ap.parse_args()
+    if args.out.exists():
+        ap.error("Output already exists. Choose a new --out path.")
+    args.out.parent.mkdir(parents=True, exist_ok=True)
     bench = runpy.run_path(str(HERE / "04_benchmark.py"))
     split = runpy.run_path(str(HERE / "18_fixed_control.py"))["split_data"]
     X, y, names, normal, target, tr, te, added = split(args.csv, args.split, False)
@@ -52,7 +56,8 @@ def main():
                                      corrected_equal_to_added=sum(v in set(vectors(added, cols)) for v in set(fixed))))
                     print(seed, removed or "none", arm, *(runs[-1][k] for k in ("target_fp", "total_fp", "missed_attacks",
                           "corrected", "corrected_vectors", "corrected_equal_to_added")), flush=True)
-    args.out.write_text(json.dumps(runs, indent=1))
+    with args.out.open("x", encoding="utf-8") as stream:
+        json.dump(runs, stream, indent=1)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use this code, please cite the paper."
-title: "What Do Edge-IIoTset and WUSTL-IIoT-2021 Measure? Timing Artifacts, Duplicates and Unseen Connections in Lightweight Intrusion Detection"
+title: "How Normal Traffic Coverage and Capture Order Shape Lightweight Intrusion Detection Results on Edge-IIoTset and WUSTL-IIoT-2021"
 type: software
 license: MIT
 repository-code: "https://github.com/fhernandogallego/iiot-lightweight-ids"
@@ -13,7 +13,7 @@ authors:
     affiliation: Universidad de Valladolid
   - family-names: García-Santos
     given-names: Diego
-    affiliation: Universidad de Valladolid
+    affiliation: Universidad de León
   - family-names: Vasilev-Vasilev
     given-names: Dimitar
     affiliation: Universidad de Valladolid
