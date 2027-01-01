@@ -133,6 +133,10 @@ Compare leaf indices only within one fitted ensemble. The field `shared_correcte
 | `18_fixed_control.py` | [Fixed-test comparison of four training conditions](#reproduce-the-fixed-test-control-table-6) on Edge-IIoTset (Table 6) |
 | `19_counter_control.py` | [Fixed-test control with and without TCP counters](#tcp-counter-sensitivity-and-leaf-assignments-table-7) (Table 7) |
 | `20_input_support.py` | Input overlap, terminal leaf assignments and deletion without replacement (Table 7 and accompanying text) |
+| `21_iot23_packets.py` | Builds one row per packet from IoT-23 captures with the Edge-IIoTset fields |
+| `22_iot23_support.py` | Share of normal rows held by the largest connections in IoT-23 (Table 8) |
+| `23_iot23_control.py` | [Fixed test repeated on IoT-23](iot23_replication.md) (Table 9) |
+| `24_iot23_pairs.py` | Exploratory check of which normal connection covers which held-out one |
 
 Some code comments are in Spanish.
 
