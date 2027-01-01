@@ -29,7 +29,7 @@ Download the individual scenarios from https://www.stratosphereips.org/datasets-
     python 23_iot23_control.py --packets iot23_packets --set Somfy --out iot23_Somfy.json --jobs 4
     python 24_iot23_pairs.py --packets iot23_packets --set Somfy --out iot23_pairs_Somfy.json --jobs 4
 
-Repeat script 23 with Hue, Echo and All, and script 24 with Hue and Echo. For the fold check, run script 23 with --fold 1 to 4 and --seeds 0. The joint analysis stops on --fold 4 because one attack class keeps a single training row and the feature ranking needs two. Keep 02_prepare.py and 04_benchmark.py in the same folder. The reported runs used Python 3.10, scikit-learn 1.7.2 and LightGBM 4.6.0.
+Repeat script 23 with Hue, Echo and All, and script 24 with Hue and Echo. For the exploratory fold check, use --seeds 0 and run script 23 separately for each additional test fold (--fold 1 through --fold 4 for each device, --fold 1 through --fold 3 for All). Use a different --out path for every run. Compare against seed 0 of fold 0. For All, --fold 4 leaves just one training row in each of two classes, DDoS and PartOfAHorizontalPortScan. Stratified subsampling for feature ranking requires at least two rows per class, so this split is unavailable. Keep 02_prepare.py and 04_benchmark.py in the same folder. The reported runs used Python 3.10, scikit-learn 1.7.2 and LightGBM 4.6.0.
 
 ## Extraction
 
